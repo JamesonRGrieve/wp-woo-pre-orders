@@ -21,12 +21,16 @@ final class Counter
             return;
         }
         add_post_meta($productId, MetaKeys::ORDERED, '0', true);
-        $wpdb->query($wpdb->prepare(
-            "UPDATE {$wpdb->postmeta} SET meta_value = GREATEST(0, CAST(meta_value AS SIGNED) + %d) WHERE post_id = %d AND meta_key = %s",
+        $query = $wpdb->prepare(
+            'UPDATE %i SET meta_value = GREATEST(0, CAST(meta_value AS SIGNED) + %d) WHERE post_id = %d AND meta_key = %s',
+            $wpdb->postmeta,
             $units,
             $productId,
             MetaKeys::ORDERED,
-        ));
+        );
+        if ($query !== null) {
+            $wpdb->query($query);
+        }
         wp_cache_delete($productId, 'post_meta');
         clean_post_cache($productId);
         if (function_exists('wc_delete_product_transients')) {
