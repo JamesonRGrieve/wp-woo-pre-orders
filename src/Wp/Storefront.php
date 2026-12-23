@@ -135,7 +135,9 @@ final class Storefront
 
     public static function formatDate(DateTimeImmutable $date): string
     {
-        return wp_date((string) get_option('date_format', 'F j, Y'), $date->getTimestamp()) ?: $date->format('Y-m-d');
+        $format = get_option('date_format');
+
+        return wp_date(is_string($format) && $format !== '' ? $format : 'F j, Y', $date->getTimestamp()) ?: $date->format('Y-m-d');
     }
 
     /** How a product in the cart is paid: null for an ordinary item. */

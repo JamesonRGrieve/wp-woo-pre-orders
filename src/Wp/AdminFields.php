@@ -92,7 +92,7 @@ final class AdminFields
                 __('Shown instead of the stock text; %s is replaced by the release date.', self::DOMAIN),
                 PreOrder::DATE_PLACEHOLDER,
             ),
-            'value' => $preOrder?->message ?? '',
+            'value' => $preOrder === null ? '' : ($preOrder->message ?? ''),
         ]);
         woocommerce_wp_text_input([...$field(MetaKeys::LIMIT),
             'label' => __('Pre-order limit', self::DOMAIN),
@@ -111,12 +111,12 @@ final class AdminFields
                 Payment::Upfront->value => __('At checkout', self::DOMAIN),
                 Payment::OnRelease->value => __('On release (the customer is sent an invoice)', self::DOMAIN),
             ],
-            'value' => ($preOrder?->payment ?? Payment::Upfront)->value,
+            'value' => ($preOrder === null ? Payment::Upfront : $preOrder->payment)->value,
         ]);
         woocommerce_wp_checkbox([...$field(MetaKeys::ENDS_ON_RELEASE),
             'label' => __('End on the release date', self::DOMAIN),
             'description' => __('On the release date it sells normally and its waiting orders are released. Otherwise it stays a pre-order until you turn it off.', self::DOMAIN),
-            'value' => ($preOrder?->endsOnRelease ?? true) ? MetaKeys::YES : '',
+            'value' => $preOrder === null || $preOrder->endsOnRelease ? MetaKeys::YES : '',
             'cbvalue' => MetaKeys::YES,
         ]);
     }

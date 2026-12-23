@@ -59,13 +59,17 @@ final readonly class PreOrder
         return $this->limit === null ? null : max(0, $this->limit - $ordered);
     }
 
-    /** The message with its date filled in by the given formatter; null when there is no message. */
+    /**
+     * The message with its date filled in by the given formatter; null when there is no message.
+     *
+     * @param callable(DateTimeImmutable): string $formatDate
+     */
     public function messageText(callable $formatDate): ?string
     {
         if ($this->message === null) {
             return null;
         }
-        $date = $this->releaseDate === null ? '' : (string) $formatDate($this->releaseDate);
+        $date = $this->releaseDate === null ? '' : $formatDate($this->releaseDate);
 
         return trim(str_replace(self::DATE_PLACEHOLDER, $date, $this->message));
     }

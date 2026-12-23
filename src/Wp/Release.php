@@ -80,7 +80,8 @@ final class Release
     public static function waiting(WC_Order $order): bool
     {
         $now = new DateTimeImmutable('now');
-        foreach ($order->get_meta(Orders::PRODUCT_META, false) as $meta) {
+        $rows = $order->get_meta(Orders::PRODUCT_META, false);
+        foreach (is_array($rows) ? $rows : [] as $meta) {
             $id = is_object($meta) && isset($meta->value) && is_numeric($meta->value) ? (int) $meta->value : 0;
             $product = $id > 0 ? wc_get_product($id) : null;
             $preOrder = $product instanceof WC_Product ? PreOrders::get($product) : null;
@@ -111,6 +112,16 @@ final class Release
     }
 
     /**
+     * The order ids of a wc_get_orders() result asked for with `return => ids`.
+     *
+     * @return list<int>
+     */
+    private static function ids(mixed $result): array
+    {
+        return is_array($result) ? array_values(array_filter($result, is_int(...))) : [];
+    }
+
+    /**
      * Every order waiting as "Pre-ordered" (with the given meta), read as ids first so that releasing some
      * doesn't shift the pages still to read.
      *
@@ -125,15 +136,20 @@ final class Release
         }
         $ids = [];
         for ($page = 1; ; ++$page) {
-            $batch = wc_get_orders([...$query, 'paged' => $page]);
-            $batch = is_array($batch) ? array_values(array_filter($batch, is_int(...))) : [];
+            $batch = self::ids(wc_get_orders([...$query, 'paged' => $page]));
             $ids = [...$ids, ...$batch];
             if (count($batch) < self::BATCH) {
                 break;
             }
         }
-        $orders = array_map(wc_get_order(...), $ids);
+        $orders = [];
+        foreach ($ids as $id) {
+            $order = wc_get_order($id);
+            if ($order instanceof WC_Order) {
+                $orders[] = $order;
+            }
+        }
 
-        return array_values(array_filter($orders, static fn(mixed $order): bool => $order instanceof WC_Order));
+        return $orders;
     }
 }

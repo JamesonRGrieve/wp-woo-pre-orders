@@ -17,7 +17,7 @@ final class Counter
     public static function add(int $productId, int $units): void
     {
         global $wpdb;
-        if ($units === 0) {
+        if ($units === 0 || !$wpdb instanceof \wpdb) {
             return;
         }
         add_post_meta($productId, MetaKeys::ORDERED, '0', true);
