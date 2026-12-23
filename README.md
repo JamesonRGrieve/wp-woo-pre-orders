@@ -67,7 +67,7 @@ release date. The settings are product meta (`_wcpo_*`); a variation without its
 ## Status
 
 Settings, storefront and cart rules, the Pre-ordered order status, the limit count and release are built, with
-unit tests. Tracked on the importer's Deck card (http://192.168.1.12/index.php/apps/deck/board/12/card/460).
+unit tests. It has not yet been run end to end on a real WooCommerce store.
 
 ## Development
 
