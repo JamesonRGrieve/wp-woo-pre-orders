@@ -65,7 +65,13 @@ final class CheckoutTest extends ShopTestCase
     public function testNothingIsDueUntilTheRelease(): void
     {
         $lamp = self::lamp(null, Payment::OnRelease);
-        self::assertSame(Payment::OnRelease, PreOrders::get(self::read($lamp))?->payment);
+        $wanted = (new PreOrder(new DateTimeImmutable('2999-03-01T12:00:00Z'), 'Ships {date}', null, Payment::OnRelease))->toMeta();
+        $stored = [];
+        foreach (array_keys($wanted) as $key) {
+            $stored[$key] = metadata_exists('post', $lamp, $key) ? get_post_meta($lamp, $key, true) : null;
+        }
+        self::assertSame($wanted, $stored, 'in the database');
+        self::assertSame($wanted, PreOrders::get(self::read($lamp))?->toMeta(), 'as WooCommerce reads it');
         self::assertTrue(self::add($lamp), self::said());
         self::assertSame([Payment::OnRelease], array_map(static fn(array $line): ?Payment => Storefront::payment($line[0]), Storefront::cartLines()));
         self::assertFalse(self::cart()->needs_payment());
