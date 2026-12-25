@@ -38,6 +38,15 @@ final class CartRulesTest extends TestCase
         self::assertSame(CartRules::OK, CartRules::canAdd(new PreOrder(), 1, 0, 0, [null]), 'an upfront pre-order joins any cart');
     }
 
+    public function testAWholeCartIsPaidNowOrOnReleaseNotBoth(): void
+    {
+        self::assertTrue(CartRules::mixesPayment([Payment::OnRelease, null]));
+        self::assertTrue(CartRules::mixesPayment([Payment::Upfront, Payment::OnRelease]));
+        self::assertFalse(CartRules::mixesPayment([Payment::OnRelease, Payment::OnRelease]));
+        self::assertFalse(CartRules::mixesPayment([Payment::Upfront, null]));
+        self::assertFalse(CartRules::mixesPayment([]));
+    }
+
     public function testCheckoutTakesNoPaymentOnlyWhenEveryLineIsPaidOnRelease(): void
     {
         self::assertFalse(CartRules::needsPaymentNow([Payment::OnRelease, Payment::OnRelease]));

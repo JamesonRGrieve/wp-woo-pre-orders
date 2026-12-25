@@ -43,6 +43,16 @@ final class CartRules
     }
 
     /**
+     * Whether a cart holds pre-orders paid on release beside anything paid now.
+     *
+     * @param list<?Payment> $cart
+     */
+    public static function mixesPayment(array $cart): bool
+    {
+        return in_array(Payment::OnRelease, $cart, true) && self::needsPaymentNow($cart);
+    }
+
+    /**
      * Whether checkout takes payment now: not when every line is a pre-order paid on release.
      *
      * @param list<?Payment> $cart

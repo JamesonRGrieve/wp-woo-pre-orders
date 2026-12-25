@@ -9,32 +9,50 @@ namespace WooPreOrders\Wp;
 use WooPreOrders\MetaKeys;
 
 /**
- * The count of units on pre-orders of a product, kept on the product and changed with one atomic SQL update, so
- * two checkouts at once can't lose a unit (a read-modify-write through the product object could).
+ * The count of units on pre-orders of a product, kept on the product. It changes in the database under a lock per
+ * product, so two checkouts at once can neither lose a unit nor both take the last one.
  */
 final class Counter
 {
-    public static function add(int $productId, int $units): void
+    private const LOCK_SECONDS = 10;
+
+    /**
+     * Adds units, or with a negative number gives them back. With a limit nothing is added past it.
+     *
+     * @return bool whether they were added
+     */
+    public static function change(int $productId, int $units, ?int $limit = null): bool
     {
         global $wpdb;
-        if ($units === 0 || !$wpdb instanceof \wpdb) {
-            return;
+        if ($units === 0) {
+            return true;
         }
-        add_post_meta($productId, MetaKeys::ORDERED, '0', true);
-        $query = $wpdb->prepare(
-            'UPDATE %i SET meta_value = GREATEST(0, CAST(meta_value AS SIGNED) + %d) WHERE post_id = %d AND meta_key = %s',
-            $wpdb->postmeta,
-            $units,
-            $productId,
-            MetaKeys::ORDERED,
-        );
-        if ($query !== null) {
-            $wpdb->query($query);
+        if (!$wpdb instanceof \wpdb) {
+            return false;
+        }
+        $lock = "{$wpdb->prefix}wcpo_{$productId}";
+        if ((string) $wpdb->get_var((string) $wpdb->prepare('SELECT GET_LOCK(%s, %d)', $lock, self::LOCK_SECONDS)) !== '1') {
+            return false;
+        }
+        try {
+            add_post_meta($productId, MetaKeys::ORDERED, '0', true);
+            $changed = $wpdb->query((string) $wpdb->prepare(
+                'UPDATE %i SET meta_value = GREATEST(0, CAST(meta_value AS SIGNED) + %d)
+                    WHERE post_id = %d AND meta_key = %s AND CAST(meta_value AS SIGNED) + %d <= %d',
+                $wpdb->postmeta,
+                $units,
+                $productId,
+                MetaKeys::ORDERED,
+                $units,
+                $limit ?? PHP_INT_MAX,
+            ));
+        } finally {
+            $wpdb->query((string) $wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock));
         }
         wp_cache_delete($productId, 'post_meta');
         clean_post_cache($productId);
-        if (function_exists('wc_delete_product_transients')) {
-            wc_delete_product_transients($productId);
-        }
+        wc_delete_product_transients($productId);
+
+        return is_int($changed) && $changed > 0;
     }
 }

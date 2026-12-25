@@ -28,6 +28,7 @@ final class Storefront
         add_filter('woocommerce_product_single_add_to_cart_text', self::buttonText(...), 100, 2);
         add_filter('woocommerce_product_add_to_cart_text', self::buttonText(...), 100, 2);
         add_filter('woocommerce_add_to_cart_validation', self::addToCart(...), 100, 4);
+        add_action('woocommerce_check_cart_items', self::check(...), 10, 0);
         add_filter('woocommerce_cart_needs_payment', self::needsPayment(...), 100, 1);
     }
 
@@ -100,9 +101,37 @@ final class Storefront
         }
         wc_add_notice($verdict === CartRules::OVER_LIMIT
             ? __('There are not enough pre-orders left for that quantity.', self::DOMAIN)
-            : __('A pre-order paid on release has to be ordered on its own. Check out your cart first, or remove it.', self::DOMAIN), 'error');
+            : self::alone(), 'error');
 
         return false;
+    }
+
+    /**
+     * The whole cart again, in the cart and at both checkouts: a quantity can be raised, and a limit or a payment changed,
+     * after a product was added.
+     */
+    public static function check(): void
+    {
+        $payments = [];
+        $wanted = [];
+        foreach (self::cartLines() as [$product, $quantity]) {
+            $active = PreOrders::active($product);
+            $payments[] = $active === null ? null : $active[0]->payment;
+            if ($active !== null) {
+                $id = $active[1]->get_id();
+                $wanted[$id] = [...$active, ($wanted[$id][2] ?? 0) + $quantity];
+            }
+        }
+        $held = Orders::held();
+        foreach ($wanted as $id => [$preOrder, $owner, $quantity]) {
+            $left = $preOrder->remaining(PreOrders::ordered($owner) - ($held[$id] ?? 0));
+            if ($left !== null && $quantity > $left) {
+                wc_add_notice(esc_html(Orders::full($owner, $left)), 'error');
+            }
+        }
+        if (CartRules::mixesPayment($payments)) {
+            wc_add_notice(self::alone(), 'error');
+        }
     }
 
     public static function needsPayment(mixed $needs): mixed
@@ -131,6 +160,11 @@ final class Storefront
         }
 
         return $lines;
+    }
+
+    private static function alone(): string
+    {
+        return __('A pre-order paid on release has to be ordered on its own. Check out your cart first, or remove it.', self::DOMAIN);
     }
 
     public static function formatDate(DateTimeImmutable $date): string

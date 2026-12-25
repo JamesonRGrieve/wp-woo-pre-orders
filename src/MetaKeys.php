@@ -24,6 +24,8 @@ final class MetaKeys
     /** On an order: it holds pre-ordered items, and how it is paid. */
     public const ORDER_PREORDER = '_wcpo_preorder';
     public const ORDER_PAYMENT = '_wcpo_payment';
+    /** On an order: the units it holds of each product's limit, as JSON (product id => units). */
+    public const ORDER_COUNTED = '_wcpo_counted';
     /** On an order line: the product's release date when it was ordered. */
     public const ITEM_RELEASE_DATE = '_wcpo_release_date';
 

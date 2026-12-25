@@ -14,5 +14,6 @@
         <file name="vendor/php-stubs/woocommerce-stubs/woocommerce-stubs.php"/>
         <file name="vendor/php-stubs/woocommerce-stubs/woocommerce-packages-stubs.php"/>
         <file name="vendor/php-stubs/wp-cli-stubs/wp-cli-stubs.php"/>
+        <file name="stubs/woocommerce-store-api.php"/>
     </stubs>
 </psalm>
