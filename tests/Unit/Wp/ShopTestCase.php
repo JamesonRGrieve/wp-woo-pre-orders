@@ -8,7 +8,7 @@ namespace WooPreOrders\Tests\Unit\Wp;
 
 use PHPUnit\Framework\TestCase;
 
-/** A shop with an empty cart before each test. The same in every companion plugin but for its namespace. */
+/** A shop with an empty cart before each test. The same in every companion plugin, but for its namespace and helpers it has no use for. */
 abstract class ShopTestCase extends TestCase
 {
     protected function setUp(): void
@@ -56,22 +56,6 @@ abstract class ShopTestCase extends TestCase
         return $added;
     }
 
-    /** @return list<array{string, int, float}> each line's product, quantity and total */
-    protected static function lines(): array
-    {
-        self::cart()->calculate_totals();
-        $lines = [];
-        foreach (self::cart()->get_cart() as $line) {
-            $product = is_array($line) ? $line['data'] ?? null : null;
-            self::assertInstanceOf(\WC_Product::class, $product);
-            $quantity = $line['quantity'] ?? null;
-            $total = $line['line_total'] ?? null;
-            $lines[] = [$product->get_name(), is_numeric($quantity) ? (int) $quantity : 0, is_numeric($total) ? round((float) $total, 2) : 0.0];
-        }
-
-        return $lines;
-    }
-
     /** The classic checkout, up to the payment: the order, or what the buyer is told instead. */
     protected static function order(string $email = 'alex@example.com'): \WC_Order|string
     {
@@ -110,7 +94,7 @@ abstract class ShopTestCase extends TestCase
     {
         $said = '';
         foreach (wc_get_notices('error') as $notice) {
-            $text = is_array($notice) ? $notice['notice'] ?? '' : '';
+            $text = $notice['notice'] ?? '';
             $said .= is_string($text) ? html_entity_decode($text) . "\n" : '';
         }
         wc_clear_notices();
