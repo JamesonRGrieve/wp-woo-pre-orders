@@ -10,6 +10,7 @@ use DateTimeImmutable;
 use WooPreOrders\Payment;
 use WooPreOrders\PreOrder;
 use WooPreOrders\Wp\PreOrders;
+use WooPreOrders\Wp\Storefront;
 
 final class CheckoutTest extends ShopTestCase
 {
@@ -63,7 +64,10 @@ final class CheckoutTest extends ShopTestCase
 
     public function testNothingIsDueUntilTheRelease(): void
     {
-        self::add(self::lamp(null, Payment::OnRelease));
+        $lamp = self::lamp(null, Payment::OnRelease);
+        self::assertSame(Payment::OnRelease, PreOrders::get(self::read($lamp))?->payment);
+        self::assertTrue(self::add($lamp), self::said());
+        self::assertSame([Payment::OnRelease], array_map(static fn(array $line): ?Payment => Storefront::payment($line[0]), Storefront::cartLines()));
         self::assertFalse(self::cart()->needs_payment());
         $order = self::placed();
         self::assertFalse($order->needs_payment());
