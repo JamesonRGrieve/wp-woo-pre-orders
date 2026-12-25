@@ -129,8 +129,11 @@ final class Orders
     {
         /** @var WC_Session|null $session */
         $session = WC()->session;
+        if ($session === null) {
+            return [];
+        }
         $held = [];
-        foreach ($session === null ? [] : ['order_awaiting_payment', 'store_api_draft_order'] as $key) {
+        foreach (['order_awaiting_payment', 'store_api_draft_order'] as $key) {
             $id = $session->get($key);
             $order = is_numeric($id) && (int) $id > 0 ? wc_get_order((int) $id) : null;
             if ($order instanceof WC_Order && $order->has_status(['pending', 'failed', 'checkout-draft'])) {
