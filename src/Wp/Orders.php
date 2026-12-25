@@ -10,6 +10,7 @@ use Automattic\WooCommerce\StoreApi\Exceptions\RouteException;
 use WC_Order;
 use WC_Order_Item_Product;
 use WC_Product;
+use WC_Session;
 use WooPreOrders\MetaKeys;
 use WooPreOrders\Payment;
 
@@ -33,6 +34,7 @@ final class Orders
         add_action('woocommerce_checkout_create_order_line_item', self::markLine(...), 10, 4);
         add_action('woocommerce_checkout_order_created', self::markOrder(...));
         add_action('woocommerce_store_api_checkout_order_processed', self::markOrder(...));
+        add_filter('woocommerce_order_needs_payment', self::needsPayment(...), 100, 2);
         add_filter('woocommerce_payment_complete_order_status', self::paidStatus(...), 100, 3);
         foreach (['cancelled', 'refunded', 'failed'] as $status) {
             add_action("woocommerce_order_status_{$status}", self::uncount(...), 10, 2);
@@ -103,6 +105,12 @@ final class Orders
         $order->save();
     }
 
+    /** Until its release an order that is paid on release has nothing to pay, which the block checkout asks of the order itself. */
+    public static function needsPayment(mixed $needs, mixed $order): mixed
+    {
+        return $needs === true && $order instanceof WC_Order ? self::payment($order) !== Payment::OnRelease : $needs;
+    }
+
     /** A cancelled, refunded or failed pre-order gives its units back to each product's limit (once). */
     public static function uncount(mixed $orderId, mixed $order = null): void
     {
@@ -119,6 +127,7 @@ final class Orders
      */
     public static function held(): array
     {
+        /** @var WC_Session|null $session */
         $session = WC()->session;
         $held = [];
         foreach ($session === null ? [] : ['order_awaiting_payment', 'store_api_draft_order'] as $key) {
@@ -172,15 +181,21 @@ final class Orders
             foreach ($taken as $id => $back) {
                 Counter::change($id, -$back);
             }
-            $now = wc_get_product($productId);
-            $left = $limit === null || !$now instanceof WC_Product ? 0 : max(0, $limit - PreOrders::ordered($now));
-            throw new RouteException('wcpo_over_limit', esc_html(self::full($product, $left)), 409);
+            throw new RouteException('wcpo_over_limit', esc_html(self::full($product, self::left($productId, $limit ?? 0))), 409);
         }
         foreach ($before as $productId => $quantity) {
             Counter::change($productId, min(0, ($units[$productId] ?? 0) - $quantity));
         }
         $order->update_meta_data(MetaKeys::ORDER_COUNTED, (string) wp_json_encode((object) $units));
         $order->save_meta_data();
+    }
+
+    /** How many are left at this moment: another order may have taken some since the product was read. */
+    private static function left(int $productId, int $limit): int
+    {
+        $product = wc_get_product($productId);
+
+        return $product instanceof WC_Product ? max(0, $limit - PreOrders::ordered($product)) : 0;
     }
 
     /**

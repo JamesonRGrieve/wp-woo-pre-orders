@@ -10,6 +10,7 @@ use DateTimeImmutable;
 use WC_Product;
 use WooPreOrders\CartRules;
 use WooPreOrders\Payment;
+use WooPreOrders\PreOrder;
 
 /**
  * A pre-order on the storefront: it can be bought while out of stock (up to its limit), shows its message and
@@ -39,7 +40,7 @@ final class Storefront
         }
         $active = PreOrders::active($product);
 
-        return $active === null ? $inStock : $active[0]->remaining(PreOrders::ordered($active[1])) !== 0;
+        return $active === null ? $inStock : self::left(...$active) !== 0;
     }
 
     public static function backorders(mixed $allowed, mixed $productId, mixed $product = null): mixed
@@ -57,7 +58,7 @@ final class Storefront
             return $text;
         }
         [$preOrder, $owner] = $active;
-        if ($preOrder->remaining(PreOrders::ordered($owner)) === 0) {
+        if (self::left($preOrder, $owner) === 0) {
             return __('Pre-orders are full', self::DOMAIN);
         }
 
@@ -95,7 +96,7 @@ final class Storefront
                 $inCart += $lineQuantity;
             }
         }
-        $verdict = CartRules::canAdd($active === null ? null : $active[0], (int) $quantity, $inCart, $active === null ? 0 : PreOrders::ordered($active[1]), $cart);
+        $verdict = CartRules::canAdd($active === null ? null : $active[0], (int) $quantity, $inCart, $active === null ? 0 : PreOrders::ordered($active[1]) - (Orders::held()[$active[1]->get_id()] ?? 0), $cart);
         if ($verdict === CartRules::OK) {
             return true;
         }
@@ -122,9 +123,8 @@ final class Storefront
                 $wanted[$id] = [...$active, ($wanted[$id][2] ?? 0) + $quantity];
             }
         }
-        $held = Orders::held();
-        foreach ($wanted as $id => [$preOrder, $owner, $quantity]) {
-            $left = $preOrder->remaining(PreOrders::ordered($owner) - ($held[$id] ?? 0));
+        foreach ($wanted as [$preOrder, $owner, $quantity]) {
+            $left = self::left($preOrder, $owner);
             if ($left !== null && $quantity > $left) {
                 wc_add_notice(esc_html(Orders::full($owner, $left)), 'error');
             }
@@ -132,6 +132,12 @@ final class Storefront
         if (CartRules::mixesPayment($payments)) {
             wc_add_notice(self::alone(), 'error');
         }
+    }
+
+    /** How many this visitor can still pre-order; null without a limit. Those of the order they are still paying for are theirs. */
+    private static function left(PreOrder $preOrder, WC_Product $owner): ?int
+    {
+        return $preOrder->remaining(PreOrders::ordered($owner) - (Orders::held()[$owner->get_id()] ?? 0));
     }
 
     public static function needsPayment(mixed $needs): mixed
