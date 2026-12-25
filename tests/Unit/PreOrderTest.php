@@ -70,6 +70,15 @@ final class PreOrderTest extends TestCase
         self::assertTrue($read->equals($preOrder));
     }
 
+    public function testADateAsSqliteKeepsIt(): void
+    {
+        $meta = [MetaKeys::ENABLED => 'yes', MetaKeys::RELEASE_DATE => '2027-03-01 16:00:00', MetaKeys::PAYMENT => 'on_release'];
+        $read = PreOrder::fromMeta(static fn(string $key): mixed => $meta[$key] ?? '');
+
+        self::assertEquals(new DateTimeImmutable('2027-03-01T16:00:00Z'), $read?->releaseDate);
+        self::assertSame(Payment::OnRelease, $read?->payment);
+    }
+
     public function testNotAPreOrderWithoutTheFlag(): void
     {
         self::assertNull(PreOrder::fromMeta(static fn(string $key): mixed => ''));

@@ -25,6 +25,8 @@ final readonly class PreOrder
 {
     public const DATE_PLACEHOLDER = '{date}';
     private const STORED_DATE = 'Y-m-d\TH:i:s\Z';
+    /** What WordPress on SQLite makes of a stored date. */
+    private const SQLITE_DATE = 'Y-m-d H:i:s';
 
     public ?string $message;
     public ?DateTimeImmutable $releaseDate;
@@ -107,7 +109,8 @@ final readonly class PreOrder
             return null;
         }
         $date = $meta(MetaKeys::RELEASE_DATE);
-        $release = is_string($date) ? DateTimeImmutable::createFromFormat(self::STORED_DATE, $date, new DateTimeZone('UTC')) : false;
+        $format = is_string($date) && str_contains($date, 'T') ? self::STORED_DATE : self::SQLITE_DATE;
+        $release = is_string($date) ? DateTimeImmutable::createFromFormat($format, $date, new DateTimeZone('UTC')) : false;
         $limit = $meta(MetaKeys::LIMIT);
         $limit = is_string($limit) && ctype_digit($limit) && (int) $limit > 0 ? (int) $limit : null;
         $payment = $meta(MetaKeys::PAYMENT);
