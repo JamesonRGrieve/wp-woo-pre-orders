@@ -7,7 +7,7 @@ python3 -I tests/WordPress <site url>, with WP set to the wp command.
 
 import sys
 
-from shop import Json, Shop, at, together
+from shop import Shop, at, together
 
 VISITORS = 12
 SETUP = r"""
@@ -42,9 +42,9 @@ file_put_contents(WP_CONTENT_DIR . '/mu-plugins/decline.php', '<?php add_action(
 """
 
 
-def order(shop: Shop, answer: Json) -> int:
+def order(shop: Shop, answer: object) -> int:
     """Read the number of the order a checkout made; 0 when there is none."""
-    number = at(answer, "order_id")
+    number = at(answer, "order_id") if isinstance(answer, dict) else None
     shop.check("the order goes through", passed=isinstance(number, int), found=answer)
     return number if isinstance(number, int) else 0
 
