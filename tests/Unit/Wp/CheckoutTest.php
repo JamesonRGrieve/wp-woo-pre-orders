@@ -9,6 +9,7 @@ namespace WooPreOrders\Tests\Unit\Wp;
 use DateTimeImmutable;
 use WooPreOrders\Payment;
 use WooPreOrders\PreOrder;
+use WooPreOrders\Wp\Counter;
 use WooPreOrders\Wp\PreOrders;
 use WooPreOrders\Wp\Storefront;
 
@@ -76,5 +77,16 @@ final class CheckoutTest extends ShopTestCase
 
         self::assertFalse(self::add(self::product('Mug', '5')), 'paid at another time');
         self::assertNotSame('', self::said());
+    }
+
+    public function testAtTheSameMomentNoMoreAreTakenThanThereAre(): void
+    {
+        $lamp = self::lamp(3);
+        $answers = Together::run(6, [Counter::class, 'change'], [$lamp, 1, 3]);
+
+        self::assertCount(3, array_keys($answers, true, true));
+        self::assertCount(3, array_keys($answers, false, true));
+        clean_post_cache($lamp);
+        self::assertSame(3, PreOrders::ordered(self::read($lamp)));
     }
 }
