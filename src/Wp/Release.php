@@ -11,6 +11,7 @@ use WC_Order;
 use WC_Product;
 use WooPreOrders\MetaKeys;
 use WooPreOrders\Payment;
+use WooPreOrders\Read;
 
 /**
  * Releasing pre-orders. When a product stops being a pre-order (its release date passes, or someone turns it
@@ -80,9 +81,8 @@ final class Release
     public static function waiting(WC_Order $order): bool
     {
         $now = new DateTimeImmutable('now');
-        $rows = $order->get_meta(Orders::PRODUCT_META, false);
-        foreach (is_array($rows) ? $rows : [] as $meta) {
-            $id = is_object($meta) && isset($meta->value) && is_numeric($meta->value) ? (int) $meta->value : 0;
+        $owner = static fn(mixed $meta): int => is_object($meta) && isset($meta->value) ? Read::int($meta->value) : 0;
+        foreach (array_map($owner, Read::array($order->get_meta(Orders::PRODUCT_META, false))) as $id) {
             $product = $id > 0 ? wc_get_product($id) : null;
             $preOrder = $product instanceof WC_Product ? PreOrders::get($product) : null;
             if ($preOrder !== null && $preOrder->activeAt($now)) {
@@ -118,7 +118,7 @@ final class Release
      */
     private static function ids(mixed $result): array
     {
-        return is_array($result) ? array_values(array_filter($result, is_int(...))) : [];
+        return array_values(Read::ints($result));
     }
 
     /**

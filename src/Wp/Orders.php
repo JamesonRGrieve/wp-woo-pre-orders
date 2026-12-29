@@ -13,6 +13,7 @@ use WC_Product;
 use WC_Session;
 use WooPreOrders\MetaKeys;
 use WooPreOrders\Payment;
+use WooPreOrders\Read;
 
 /**
  * Orders holding pre-ordered items: they carry the "Pre-ordered" status until every pre-ordered product is
@@ -134,8 +135,8 @@ final class Orders
         }
         $held = [];
         foreach (['order_awaiting_payment', 'store_api_draft_order'] as $key) {
-            $id = $session->get($key);
-            $order = is_numeric($id) && (int) $id > 0 ? wc_get_order((int) $id) : null;
+            $id = Read::int($session->get($key));
+            $order = $id > 0 ? wc_get_order($id) : null;
             if ($order instanceof WC_Order && $order->has_status(['pending', 'failed', 'checkout-draft'])) {
                 $held[$order->get_id()] = self::counted($order);
             }
@@ -215,9 +216,8 @@ final class Orders
             return $holds ? self::units($order) : [];
         }
         $units = [];
-        $decoded = json_decode($stored, true);
-        foreach (is_array($decoded) ? $decoded : [] as $productId => $quantity) {
-            if (is_int($productId) && is_int($quantity)) {
+        foreach (Read::ints(json_decode($stored, true)) as $productId => $quantity) {
+            if (is_int($productId)) {
                 $units[$productId] = $quantity;
             }
         }
@@ -230,9 +230,9 @@ final class Orders
     {
         $units = [];
         foreach ($order->get_items() as $item) {
-            $owner = $item instanceof WC_Order_Item_Product ? $item->get_meta(self::PRODUCT_META) : '';
-            if ($item instanceof WC_Order_Item_Product && is_numeric($owner)) {
-                $units[(int) $owner] = ($units[(int) $owner] ?? 0) + (int) $item->get_quantity();
+            $owner = $item instanceof WC_Order_Item_Product ? Read::int($item->get_meta(self::PRODUCT_META)) : 0;
+            if ($item instanceof WC_Order_Item_Product && $owner > 0) {
+                $units[$owner] = ($units[$owner] ?? 0) + Read::int($item->get_quantity());
             }
         }
 

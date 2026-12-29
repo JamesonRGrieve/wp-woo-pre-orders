@@ -11,6 +11,7 @@ use WC_Product;
 use WooPreOrders\CartRules;
 use WooPreOrders\Payment;
 use WooPreOrders\PreOrder;
+use WooPreOrders\Read;
 
 /**
  * A pre-order on the storefront: it can be bought while out of stock (up to its limit), shows its message and
@@ -40,7 +41,7 @@ final class Storefront
         }
         $active = PreOrders::active($product);
 
-        return $active === null ? $inStock : self::left(...$active) !== 0;
+        return $active === null ? $inStock : self::left($active[0], $active[1]) !== 0;
     }
 
     public static function backorders(mixed $allowed, mixed $productId, mixed $product = null): mixed
@@ -157,11 +158,11 @@ final class Storefront
     {
         $cart = function_exists('WC') ? WC()->cart : null;
         $lines = [];
-        foreach ($cart === null ? [] : $cart->get_cart() as $item) {
-            $product = is_array($item) ? ($item['data'] ?? null) : null;
-            $quantity = is_array($item) ? ($item['quantity'] ?? 0) : 0;
-            if ($product instanceof WC_Product && is_numeric($quantity)) {
-                $lines[] = [$product, (int) $quantity];
+        $product = static fn(mixed $value): ?WC_Product => $value instanceof WC_Product ? $value : null;
+        foreach (Read::rows($cart?->get_cart()) as $item) {
+            $sold = $product($item['data'] ?? null);
+            if ($sold !== null && is_numeric($item['quantity'] ?? 0)) {
+                $lines[] = [$sold, Read::int($item['quantity'] ?? 0)];
             }
         }
 
@@ -175,9 +176,10 @@ final class Storefront
 
     public static function formatDate(DateTimeImmutable $date): string
     {
-        $format = get_option('date_format');
+        $format = Read::string(get_option('date_format')) ?? '';
+        $written = wp_date($format !== '' ? $format : 'F j, Y', $date->getTimestamp());
 
-        return wp_date(is_string($format) && $format !== '' ? $format : 'F j, Y', $date->getTimestamp()) ?: $date->format('Y-m-d');
+        return $written === false || $written === '' ? $date->format('Y-m-d') : $written;
     }
 
     /** How a product in the cart is paid: null for an ordinary item. */

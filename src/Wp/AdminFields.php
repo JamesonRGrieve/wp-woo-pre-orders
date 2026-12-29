@@ -103,7 +103,7 @@ final class AdminFields
             ),
             'type' => 'number',
             'custom_attributes' => ['min' => '1', 'step' => '1'],
-            'value' => $preOrder?->limit === null ? '' : (string) $preOrder->limit,
+            'value' => $preOrder === null || $preOrder->limit === null ? '' : (string) $preOrder->limit,
         ]);
         woocommerce_wp_select([...$field(MetaKeys::PAYMENT),
             'label' => __('Payment', self::DOMAIN),

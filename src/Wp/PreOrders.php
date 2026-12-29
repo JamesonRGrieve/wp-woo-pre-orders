@@ -12,6 +12,7 @@ use WC_Product;
 use WC_Product_Variation;
 use WooPreOrders\MetaKeys;
 use WooPreOrders\PreOrder;
+use WooPreOrders\Read;
 
 /**
  * The plugin's PHP API: read and write the pre-order settings of a product or variation. Writes are idempotent:
@@ -58,9 +59,7 @@ final class PreOrders
     /** Units already on pre-orders of this product (the one carrying the settings). */
     public static function ordered(WC_Product $product): int
     {
-        $count = $product->get_meta(MetaKeys::ORDERED, true, 'edit');
-
-        return is_numeric($count) ? max(0, (int) $count) : 0;
+        return max(0, Read::int($product->get_meta(MetaKeys::ORDERED, true, 'edit')));
     }
 
     /**

@@ -108,20 +108,18 @@ final readonly class PreOrder
         if ($meta(MetaKeys::ENABLED) !== MetaKeys::YES) {
             return null;
         }
-        $date = $meta(MetaKeys::RELEASE_DATE);
-        $format = is_string($date) && str_contains($date, 'T') ? self::STORED_DATE : self::SQLITE_DATE;
-        $release = is_string($date) ? DateTimeImmutable::createFromFormat($format, $date, new DateTimeZone('UTC')) : false;
-        $limit = $meta(MetaKeys::LIMIT);
-        $limit = is_string($limit) && ctype_digit($limit) && (int) $limit > 0 ? (int) $limit : null;
-        $payment = $meta(MetaKeys::PAYMENT);
-        $payment = (is_string($payment) ? Payment::tryFrom($payment) : null) ?? Payment::Upfront;
-        $message = $meta(MetaKeys::MESSAGE);
+        $date = Read::string($meta(MetaKeys::RELEASE_DATE)) ?? '';
+        $format = str_contains($date, 'T') ? self::STORED_DATE : self::SQLITE_DATE;
+        $release = $date !== '' ? DateTimeImmutable::createFromFormat($format, $date, new DateTimeZone('UTC')) : false;
+        $written = Read::string($meta(MetaKeys::LIMIT)) ?? '';
+        $limit = ctype_digit($written) && (int) $written > 0 ? (int) $written : null;
+        $payment = Payment::tryFrom(Read::string($meta(MetaKeys::PAYMENT)) ?? '') ?? Payment::Upfront;
         $release = $release === false ? null : $release;
         $endsOnRelease = $meta(MetaKeys::ENDS_ON_RELEASE) !== MetaKeys::NO;
         if ($release === null && $payment === Payment::OnRelease && $endsOnRelease) {
             $payment = Payment::Upfront;
         }
 
-        return new self($release, is_string($message) ? $message : null, $limit, $payment, $endsOnRelease);
+        return new self($release, Read::string($meta(MetaKeys::MESSAGE)), $limit, $payment, $endsOnRelease);
     }
 }
